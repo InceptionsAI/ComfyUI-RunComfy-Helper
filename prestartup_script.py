@@ -1,3 +1,4 @@
+import importlib.metadata
 import os
 import subprocess
 import sys
@@ -25,6 +26,22 @@ def install_package(package, upgrade=False):
         print(f"Failed to install package {package}: {error}")
 
 
+def is_installed(requirement):
+    """Whether the installed package already meets ``requirement``.
+
+    pip then has nothing to do, and starting it costs about a second of every
+    boot. Anything this cannot judge answers no, and pip decides as before.
+    """
+    if requirement.url or requirement.extras or requirement.marker is not None:
+        return False
+    try:
+        version = importlib.metadata.version(requirement.name)
+        return requirement.specifier.contains(version, prereleases=True)
+    except Exception:
+        # Not installed, or metadata that cannot be read.
+        return False
+
+
 def ensure_transformers():
     try:
         from transformers import CLIPTokenizer
@@ -45,6 +62,9 @@ def ensure_required_packages():
         for package_name in required_packages:
             if package_requirement := parsed_requirements.get(package_name):
                 print(f"Package {package_requirement} found in requirements file")
+                if is_installed(package_requirement):
+                    print(f"Package {package_requirement} is already installed")
+                    continue
                 install_package(str(package_requirement))
 
 
